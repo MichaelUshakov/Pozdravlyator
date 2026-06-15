@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+class Program
+{
+    const string FileName = "birthdays.json";
+    static List<Birthday> birthdays = new();
+    static void Main()
+    {
+        Load();
+        while (true)
+        {
+            Console.WriteLine("\n1 - список  2 - добавить  3 - удалить  4 - редактировать  5 - сегодня  6 - ближайшие  0 - выход");
+            var input = Console.ReadLine();
+            if (input == "1") PrintAll();
+            else if (input == "2") Add();
+            else if (input == "3") Delete();
+            else if (input == "4") Update();
+            else if (input == "5") Today();
+            else if (input == "6") Upcoming();
+            else if (input == "0")
+            {
+                Save();
+                break;
+            }
+        }
+    }
+    static void PrintAll()
+    {
+        if (birthdays.Count == 0)
+        {
+            Console.WriteLine("Список пуст");
+            return;
+        }
+        for (int i = 0; i < birthdays.Count; i++)
+        {
+            var b = birthdays[i];
+            Console.WriteLine($"{i + 1}. {b.Name} ({b.Date:dd.MM.yyyy})");
+        }
+    }
+    static void Add()
+    {
+        Console.Write("Имя: ");
+        var name = Console.ReadLine();
+        var date = ReadDate();
+        if (date == null) return;
+        birthdays.Add(new Birthday { Name = name, Date = date.Value });
+    }
+    static void Delete()
+    {
+        Console.Write("Номер: ");
+        if (int.TryParse(Console.ReadLine(), out int i))
+        {
+            i--;
+            if (i >= 0 && i < birthdays.Count)
+                birthdays.RemoveAt(i);
+        }
+    }
+    static void Update()
+    {
+        Console.Write("Номер: ");
+        if (!int.TryParse(Console.ReadLine(), out int i))
+            return;
+        i--;
+        if (i < 0 || i >= birthdays.Count)
+            return;
+        Console.Write("Имя: ");
+        birthdays[i].Name = Console.ReadLine();
+        var date = ReadDate();
+        if (date == null) return;
+        birthdays[i].Date = date.Value;
+    }
+    static void Today()
+    {
+        var today = DateTime.Today;
+        bool found = false;
+        foreach (var b in birthdays)
+        {
+            if (b.Date.Day == today.Day && b.Date.Month == today.Month)
+            {
+                Console.WriteLine(b.Name);
+                found = true;
+            }
+        }
+        if (!found)
+            Console.WriteLine("Сегодня дней рождения нет");
+    }
+    static void Upcoming()
+    {
+        var today = DateTime.Today;
+        foreach (var b in birthdays)
+        {
+            var next = new DateTime(today.Year, b.Date.Month, b.Date.Day);
+            if (next < today)
+                next = next.AddYears(1);
+            int days = (next - today).Days;
+            if (days <= 30)
+                Console.WriteLine($"{b.Name} через {days} дней");
+        }
+    }
+    static DateTime? ReadDate()
+    {
+        Console.Write("Дата (dd.MM.yyyy): ");
+        var input = Console.ReadLine();
+        if (DateTime.TryParseExact(input, "dd.MM.yyyy",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out var date))
+        {
+            return date;
+        }
+        Console.WriteLine("Неверный формат даты");
+        return null;
+    }
+    static void Load()
+    {
+        if (!File.Exists(FileName))
+            return;
+        var json = File.ReadAllText(FileName);
+        birthdays = JsonSerializer.Deserialize<List<Birthday>>(json) ?? new();
+    }
+    static void Save()
+    {
+        var json = JsonSerializer.Serialize(birthdays, new JsonSerializerOptions
+        {
+            WriteIndented = true
+        });
+        File.WriteAllText(FileName, json);
+    }
+}
+class Birthday
+{
+    public string Name { get; set; }
+    public DateTime Date { get; set; }
+}
